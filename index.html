@@ -18,7 +18,16 @@ async function act(fn) {
 $('encrypt').onclick=()=>act(async current=>{const p=$('pw').value, plaintext=$('plain').value;if(!plaintext.trim()){$('msg').textContent='Enter vault text before saving.';return}if(p.length<12){$('msg').textContent='Use at least 12 characters.';return}if(localStorage.getItem('vault')&&!confirm('Replace existing encrypted vault?'))return;const s=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await key(p,s),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(plaintext));
   if (!current()) return;
   localStorage.setItem('vault',JSON.stringify({s:[...s],iv:[...iv],c:[...new Uint8Array(c)]}));$('plain').value='';$('pw').value='';$('msg').textContent='Encrypted vault saved.'});
-$('decrypt').onclick=()=>act(async current=>{const v=JSON.parse(localStorage.getItem('vault'));if(!v)throw Error();const k=await key($('pw').value,new Uint8Array(v.s));const result=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(v.iv)},k,new Uint8Array(v.c));
+$('decrypt').onclick=()=>act(async current=>{const v=JSON.parse(localStorage.getItem('vault'));
+  if (!v) {
+    $('msg').textContent = 'No saved vault was found in this browser.';
+    return;
+  }
+  if ($('plain').value && !confirm('Unlocking will replace the text currently on screen. Continue?')) {
+    $('msg').textContent = 'Unlock cancelled. Your current text is unchanged.';
+    return;
+  }
+  const k=await key($('pw').value,new Uint8Array(v.s));const result=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(v.iv)},k,new Uint8Array(v.c));
   if (!current()) return;
   $('plain').value = dec.decode(result);
   $('pw').value='';$('msg').textContent='Unlocked. Clear screen when finished.'});
